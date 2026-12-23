@@ -525,5 +525,48 @@ document.querySelectorAll('#nb').forEach(n=>n.textContent=S.events.filter(e=>D(e
 renderHome();renderTracks();renderCharts();renderPautas();renderAlerts();renderSettings();go(location.hash.slice(1));initDb()}).catch(()=>{$('hero').innerHTML='<div class="info"><h1>Não foi possível carregar os dados.</h1></div>'});
 }
 </script>
+<style>
+.hp-inst{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--red) 16%,var(--card)),var(--card));border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin:0 0 18px}
+.hp-inst img{width:52px;height:52px;border-radius:14px;flex:none}
+.hp-inst .tx{flex:1;min-width:0}
+.hp-inst b{display:block;font-size:16px;line-height:1.25}
+.hp-inst p{margin:2px 0 10px;color:var(--mut);font-size:14px;line-height:1.4}
+.hp-inst .bt{display:flex;gap:8px;flex-wrap:wrap}
+.hp-inst .btn{min-height:40px;padding:0 14px;font-size:14px}
+.hp-inst .x{align-self:flex-start;border:0;background:none;color:var(--mut);font-size:22px;line-height:1;cursor:pointer;padding:2px 4px}
+.hp-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.hp-sheet[hidden]{display:none}
+.hp-sheet .in{background:var(--card);color:var(--ink);width:min(520px,100%);border-radius:22px 22px 0 0;padding:22px 22px calc(22px + max(18px,env(safe-area-inset-bottom,0px)))}
+.hp-sheet h3{margin:0 0 12px;font-family:"Alfa Slab One",serif;font-weight:400;font-size:22px}
+.hp-sheet ol{margin:0 0 16px;padding-left:22px;line-height:1.6}
+.hp-sheet .btn{width:100%}
+.hp-toast{position:fixed;left:50%;bottom:calc(96px + max(22px,env(safe-area-inset-bottom,0px)));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:70}
+</style>
+<div class="hp-sheet" id="hpSheet" hidden><div class="in" role="dialog" aria-labelledby="hpSheetT"><h3 id="hpSheetT">Instalar o Hits Pulse</h3><ol id="hpSteps"></ol><button class="btn" id="hpSheetOk">Entendi</button></div></div>
+<script>
+(()=>{
+const URL_APP=new URL('./',location.href).href;
+const TXT='Acompanhe os próximos movimentos dos artistas e instale o aplicativo.';
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let prompt=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e});
+const toast=m=>{const t=document.createElement('div');t.className='hp-toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)};
+async function share(){try{if(navigator.share){await navigator.share({title:'Hits Pulse',text:TXT,url:URL_APP});return}}catch(e){if(e&&e.name==='AbortError')return}
+try{await navigator.clipboard.writeText(TXT+' '+URL_APP);toast('Link copiado')}catch{toast(URL_APP)}}
+function steps(){const ol=document.getElementById('hpSteps');
+ol.innerHTML=ios?'<li>Abra este site no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.</li><li>Abra o Hits Pulse pelo ícone do chapéu.</li>'
+:'<li>Toque no menu do navegador (<b>⋮</b>).</li><li>Toque em <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>.</li><li>Abra o Hits Pulse pelo ícone do chapéu.</li>';
+document.getElementById('hpSheet').hidden=false}
+document.getElementById('hpSheetOk').onclick=()=>document.getElementById('hpSheet').hidden=true;
+document.getElementById('hpSheet').onclick=e=>{if(e.target.id==='hpSheet')e.currentTarget.hidden=true};
+async function install(){if(prompt){prompt.prompt();try{await prompt.userChoice}catch{}prompt=null;return}steps()}
+function card(){if(standalone||localStorage.getItem('hp-inst-off')==='1')return;const v=document.getElementById('v-inicio');if(!v||document.querySelector('.hp-inst'))return;
+const d=document.createElement('div');d.className='hp-inst';d.innerHTML='<img src="img/icone-192.png" alt=""><div class="tx"><b>Instale o Hits Pulse</b><p>Acompanhe os próximos movimentos dos artistas direto da tela do seu celular.</p><div class="bt"><button class="btn" data-hp="i">Instalar app</button><button class="btn ghost" data-hp="s">Compartilhar</button></div></div><button class="x" aria-label="Fechar" data-hp="x">×</button>';
+v.prepend(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-hp]');if(!b)return;if(b.dataset.hp==='i')install();else if(b.dataset.hp==='s')share();else{localStorage.setItem('hp-inst-off','1');d.remove()}})}
+card();
+})();
+</script>
 </body>
 </html>
