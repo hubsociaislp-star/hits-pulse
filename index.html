@@ -541,6 +541,11 @@ renderHome();renderTracks();renderCharts();renderPautas();renderAlerts();renderS
 .hp-sheet ol{margin:0 0 16px;padding-left:22px;line-height:1.6}
 .hp-sheet .btn{width:100%}
 .hp-toast{position:fixed;left:50%;bottom:calc(96px + max(22px,env(safe-area-inset-bottom,0px)));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:70}
+.hp-push{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin:0 0 18px}
+.hp-push .ic{width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--red) 18%,transparent);display:grid;place-items:center;flex:none;font-size:22px}
+.hp-push .tx{flex:1;min-width:0}.hp-push b{display:block;font-size:16px;line-height:1.25}.hp-push p{margin:2px 0 0;color:var(--mut);font-size:14px;line-height:1.4}
+.hp-push .btn{min-height:40px;padding:0 14px;font-size:14px;flex:none}
+.hp-push.on .btn{display:none}
 </style>
 <div class="hp-sheet" id="hpSheet" hidden><div class="in" role="dialog" aria-labelledby="hpSheetT"><h3 id="hpSheetT">Instalar o Hits Pulse</h3><ol id="hpSteps"></ol><button class="btn" id="hpSheetOk">Entendi</button></div></div>
 <script>
@@ -550,7 +555,6 @@ const TXT='Acompanhe os próximos movimentos dos artistas e instale o aplicativo
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let prompt=null;
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e});
 const toast=m=>{const t=document.createElement('div');t.className='hp-toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)};
 async function share(){try{if(navigator.share){await navigator.share({title:'Hits Pulse',text:TXT,url:URL_APP});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -566,6 +570,26 @@ function card(){if(standalone||localStorage.getItem('hp-inst-off')==='1')return;
 const d=document.createElement('div');d.className='hp-inst';d.innerHTML='<img src="img/icone-192.png" alt=""><div class="tx"><b>Instale o Hits Pulse</b><p>Acompanhe os próximos movimentos dos artistas direto da tela do seu celular.</p><div class="bt"><button class="btn" data-hp="i">Instalar app</button><button class="btn ghost" data-hp="s">Compartilhar</button></div></div><button class="x" aria-label="Fechar" data-hp="x">×</button>';
 v.prepend(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-hp]');if(!b)return;if(b.dataset.hp==='i')install();else if(b.dataset.hp==='s')share();else{localStorage.setItem('hp-inst-off','1');d.remove()}})}
 card();
+
+/* ===== Notificações (OneSignal) ===== */
+const OS_APP='30c07d12-dcb6-473e-b36f-c1f921294d80';
+const BASE=new URL('./',location.href).pathname;
+window.OneSignalDeferred=window.OneSignalDeferred||[];
+const sdk=document.createElement('script');sdk.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';sdk.defer=true;document.head.appendChild(sdk);
+OneSignalDeferred.push(async OS=>{try{await OS.init({appId:OS_APP,serviceWorkerPath:BASE.replace(/^\//,'')+'sw.js',serviceWorkerParam:{scope:BASE},notifyButton:{enable:false},promptOptions:{slidedown:{prompts:[]}}});window.__os=OS;OS.User.PushSubscription.addEventListener('change',pushCard);OS.Notifications.addEventListener('permissionChange',pushCard)}catch(e){console.warn('OneSignal',e)}pushCard()});
+function pushState(){if(!('Notification' in window)||!('serviceWorker' in navigator))return ios&&!standalone?'instalar':'sem';if(ios&&!standalone)return 'instalar';
+const OS=window.__os;if(Notification.permission==='denied')return 'negado';if(OS&&OS.User.PushSubscription.optedIn)return 'ativo';return 'desligado'}
+async function enablePush(){const st=pushState();if(st==='instalar'){steps();return}const OS=window.__os;if(!OS){toast('Carregando, tente de novo em instantes');return}
+try{if(Notification.permission!=='granted')await OS.Notifications.requestPermission();if(Notification.permission==='granted'){await OS.User.PushSubscription.optIn();toast('Notificações ativadas')}else if(Notification.permission==='denied'){toast('Notificações bloqueadas nos ajustes do celular')}}catch(e){toast('Não foi possível ativar agora')}pushCard()}
+function pushCard(){const st=pushState();const host=document.getElementById('v-alertas');if(!host)return;let d=host.querySelector('.hp-push');
+if(!d){d=document.createElement('div');d.className='hp-push';d.innerHTML='<div class="ic" aria-hidden="true">🔔</div><div class="tx"><b></b><p></p></div><button class="btn"></button>';d.querySelector('button').onclick=enablePush;const h=host.querySelector('.head');h?h.after(d):host.prepend(d)}
+const T={ativo:['Notificações ativadas','Você recebe um aviso no celular quando uma música bater marco ou mudar no Top Songs Brasil.',''],
+desligado:['Receba os avisos no celular','Marcos de visualizações e streams e mudanças no Top Songs Brasil, na hora.','Ativar notificações'],
+instalar:['Receba os avisos no celular','No iPhone, primeiro adicione o Hits Pulse à Tela de Início e abra pelo ícone. Depois é só ativar aqui.','Como instalar'],
+negado:['Notificações bloqueadas','Para receber os avisos, libere as notificações do Hits Pulse nos ajustes do celular.',''],
+sem:['Notificações indisponíveis','Este navegador não aceita notificações. Tente pelo Chrome (Android) ou pelo app instalado no iPhone.','']}[st];
+d.classList.toggle('on',!T[2]);d.querySelector('b').textContent=T[0];d.querySelector('p').textContent=T[1];d.querySelector('button').textContent=T[2]}
+pushCard();
 })();
 </script>
 </body>
