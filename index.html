@@ -589,10 +589,7 @@ desligado:['Receba os avisos no celular','Marcos de visualizações e streams e 
 instalar:['Receba os avisos no celular','No iPhone, primeiro adicione o Hits Pulse à Tela de Início e abra pelo ícone. Depois é só ativar aqui.','Como instalar'],
 negado:['Notificações bloqueadas','Para receber os avisos, libere as notificações do Hits Pulse nos ajustes do celular.',''],
 sem:['Notificações indisponíveis','Este navegador não aceita notificações. Tente pelo Chrome (Android) ou pelo app instalado no iPhone.','']}[st];
-d.classList.toggle('on',!T[2]);d.querySelector('b').textContent=T[0];d.querySelector('p').textContent=T[1];d.querySelector('button').textContent=T[2];
-let g=d.querySelector('.dg');if(!g){g=document.createElement('small');g.className='dg';g.style.cssText='display:block;margin-top:6px;font-size:11px;opacity:.55;word-break:break-all';d.querySelector('.tx').appendChild(g)}
-const OS=window.__os,ps=OS&&OS.User.PushSubscription;g.textContent='diag: '+[st,'perm='+(('Notification' in window)?Notification.permission:'-'),'app='+(standalone?'sim':'não'),'sdk='+(OS?'ok':(window.__osErr||'carregando')),'id='+(ps&&ps.id?ps.id:'-'),'user='+(OS&&OS.User.onesignalId||'-'),'opt='+(ps?ps.optedIn:'-'),'tok='+(ps&&ps.token?'sim':'não')].join(' · ')}
-setInterval(pushCard,3000);
+d.classList.toggle('on',!T[2]);d.querySelector('b').textContent=T[0];d.querySelector('p').textContent=T[1];d.querySelector('button').textContent=T[2];}
 pushCard();
 })();
 </script>
