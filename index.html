@@ -581,7 +581,7 @@ setTimeout(()=>{if(!window.__os&&!window.__osErr)window.__osErr='timeout'},12000
 function pushState(){if(!('Notification' in window)||!('serviceWorker' in navigator))return ios&&!standalone?'instalar':'sem';if(ios&&!standalone)return 'instalar';
 const OS=window.__os;if(Notification.permission==='denied')return 'negado';if(OS&&OS.User.PushSubscription.optedIn)return 'ativo';return 'desligado'}
 async function enablePush(){const st=pushState();if(st==='instalar'){steps();return}const OS=window.__os;if(!OS){toast(window.__osErr?'As notificações ainda estão sendo configuradas. Tente mais tarde.':'Carregando, tente de novo em instantes');return}
-try{if(Notification.permission!=='granted')await OS.Notifications.requestPermission();if(Notification.permission==='granted'){await OS.User.PushSubscription.optIn();toast('Notificações ativadas')}else if(Notification.permission==='denied'){toast('Notificações bloqueadas nos ajustes do celular')}}catch(e){toast('Não foi possível ativar agora')}pushCard()}
+try{if(Notification.permission!=='granted')await OS.Notifications.requestPermission();if(Notification.permission==='granted'){await OS.User.PushSubscription.optIn();setTimeout(pushCard,2500);toast('Notificações ativadas')}else if(Notification.permission==='denied'){toast('Notificações bloqueadas nos ajustes do celular')}}catch(e){window.__osErr='ativar: '+(e&&e.message||e);toast('Não foi possível ativar agora')}pushCard()}
 function pushCard(){const st=pushState();const host=document.getElementById('v-alertas');if(!host)return;let d=host.querySelector('.hp-push');
 if(!d){d=document.createElement('div');d.className='hp-push';d.innerHTML='<div class="ic" aria-hidden="true">🔔</div><div class="tx"><b></b><p></p></div><button class="btn"></button>';d.querySelector('button').onclick=enablePush;const h=host.querySelector('.head');h?h.after(d):host.prepend(d)}
 const T={ativo:['Notificações ativadas','Você recebe um aviso no celular quando uma música bater marco ou mudar no Top Songs Brasil.',''],
@@ -589,7 +589,10 @@ desligado:['Receba os avisos no celular','Marcos de visualizações e streams e 
 instalar:['Receba os avisos no celular','No iPhone, primeiro adicione o Hits Pulse à Tela de Início e abra pelo ícone. Depois é só ativar aqui.','Como instalar'],
 negado:['Notificações bloqueadas','Para receber os avisos, libere as notificações do Hits Pulse nos ajustes do celular.',''],
 sem:['Notificações indisponíveis','Este navegador não aceita notificações. Tente pelo Chrome (Android) ou pelo app instalado no iPhone.','']}[st];
-d.classList.toggle('on',!T[2]);d.querySelector('b').textContent=T[0];d.querySelector('p').textContent=T[1];d.querySelector('button').textContent=T[2]}
+d.classList.toggle('on',!T[2]);d.querySelector('b').textContent=T[0];d.querySelector('p').textContent=T[1];d.querySelector('button').textContent=T[2];
+let g=d.querySelector('.dg');if(!g){g=document.createElement('small');g.className='dg';g.style.cssText='display:block;margin-top:6px;font-size:11px;opacity:.55;word-break:break-all';d.querySelector('.tx').appendChild(g)}
+const OS=window.__os,ps=OS&&OS.User.PushSubscription;g.textContent='diag: '+[st,'perm='+(('Notification' in window)?Notification.permission:'-'),'app='+(standalone?'sim':'não'),'sdk='+(OS?'ok':(window.__osErr||'carregando')),'id='+(ps&&ps.id?ps.id.slice(0,8):'-'),'opt='+(ps?ps.optedIn:'-'),'tok='+(ps&&ps.token?'sim':'não')].join(' · ')}
+setInterval(pushCard,3000);
 pushCard();
 })();
 </script>
