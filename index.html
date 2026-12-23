@@ -303,7 +303,9 @@ if(!rm&&au){au.volume=1;var p=au.play();if(p&&p.catch)p.catch(function(){var b=d
     <label>Marcos fixos (separe por vírgula)<input type="text" id="fMil" inputmode="numeric" placeholder="100000, 500000, 1000000"></label>
     <div class="acts"><button class="btn" type="submit" id="fSave">Salvar regras</button><span class="msg" id="rulesMsg" role="status"></span></div>
    </form></div>
-  <div class="sec"><div class="sech"><h2>Músicas cadastradas</h2><span class="msg" id="catMsg" role="status"></span></div>
+  <div class="sec" id="pedSec"><div class="sech"><h2>Pedidos de música</h2><span class="msg" id="pedMsg" role="status"></span></div>
+ <div class="card" id="pedList"></div></div>
+ <div class="sec"><div class="sech"><h2>Músicas cadastradas</h2><span class="msg" id="catMsg" role="status"></span></div>
    <div class="card" id="catList"></div>
    <form class="card form" id="addForm" style="margin-top:14px">
     <h3 style="margin:0">Cadastrar música</h3>
@@ -471,7 +473,7 @@ function renderCat(){const L=CAT||S.tracks.map(t=>({id:t.id,plat:t.plat,url:t.ur
 const an=id=>(S.artists.find(a=>a.id===id)||{}).name||'';
 $('catList').innerHTML=L.length?L.map(c=>`<div class="cat ${c.active===false?'off':''}"><img src="${covOf(c.id)}" alt=""><div><b>${esc(c.title)}</b><small><span class="dot ${c.plat}" style="width:8px;height:8px"></span> ${c.plat==='spotify'?'Spotify':'YouTube'} · ${esc(an(c.artistId))}${c.active===false?' · pausada':''}${S.byId[c.id]?'':' · aguardando a primeira coleta'}</small></div>${lock()?'':`<div class="acts"><button class="sbtn" data-tog="${esc(c.id)}">${c.active===false?'Retomar':'Pausar'}</button><button class="sbtn dng" data-del="${esc(c.id)}">Remover</button></div>`}</div>`).join(''):'<p style="padding:16px;margin:0">Nenhuma música cadastrada.</p>';
 const f=$('addForm');f.querySelectorAll('input,select,button').forEach(el=>el.disabled=lock());f.setAttribute('aria-disabled',lock())}
-function setRole(){const r=$('role');if(dbState==='loading'){r.textContent='Verificando acesso…';r.className='role';return}
+function setRole(){setTimeout(()=>{try{renderPed()}catch{}});const r=$('role');if(dbState==='loading'){r.textContent='Verificando acesso…';r.className='role';return}
 if(!db){r.textContent='Ajustes indisponíveis agora';r.className='role';return}r.textContent=own?'Você é o administrador':'Somente leitura';r.className='role'+(own?' own':'')}
 function msg(id,t,k){const m=$(id);m.textContent=t;m.className='msg'+(k?' '+k:'')}
 function parseLink(u){let x;try{x=new URL(u.trim())}catch{return null}if(x.protocol!=='https:')return null;const h=x.hostname.replace(/^www\.|^m\./,'');let m;
@@ -490,6 +492,22 @@ const id=(p.plat==='youtube'?'yt-':'sp-')+p.ext;if((CAT||[]).some(c=>c.id===id))
 const title=$('aTitle').value.trim();if(!title)return msg('addMsg','Informe o título.','err');
 const doc={id,plat:p.plat,ext:p.ext,url:p.plat==='youtube'?'https://www.youtube.com/watch?v='+p.ext:'https://open.spotify.com/track/'+p.ext,title,artistId:$('aArtist').value,kind:$('aKind').value,active:true,addedAt:new Date().toISOString()};
 $('aSave').disabled=true;msg('addMsg','Cadastrando…');try{await db.doc('catalog/'+id).set(doc);$('addForm').reset();msg('addMsg','Cadastrada. Os números aparecem depois da primeira coleta.','ok')}catch{msg('addMsg','Não foi possível cadastrar. Tente de novo.','err')}$('aSave').disabled=false});
+
+let PED=null;window.__pedTest=L=>{PED=L;renderPed()};
+function renderPed(){const el=$('pedList');if(!el)return;const L=(PED||[]).filter(p=>p.status==='pendente').sort((a,b)=>(a.at||'').localeCompare(b.at||''));
+const opts=(S.artists||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+el.innerHTML=!PED?'<p style="padding:16px;margin:0">Carregando pedidos…</p>':L.length?L.map(p=>`<div class="ped" data-id="${esc(p.id)}" style="padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:10px">
+<div><b>${esc(p.title||'Música pedida')}</b><small style="display:block;color:var(--mut)">${p.plat==='spotify'?'Spotify':'YouTube'}${p.extra?' · '+esc(p.extra):''} · pedido em ${fdt(p.at)}</small><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700;word-break:break-all">${esc(p.url)}</a></div>
+${lock()?'':`<div class="f2" style="gap:10px"><label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Título<input type="text" data-t value="${esc(p.title||'')}" maxlength="120"></label><label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Artista<select data-a>${opts}</select></label></div>
+<div class="acts"><button class="btn" data-ap>Aprovar</button><button class="sbtn dng" data-rc>Recusar</button></div>`}</div>`).join(''):'<p style="padding:16px;margin:0">Nenhum pedido esperando aprovação.</p>';
+el.querySelectorAll('.ped').forEach(d=>{const p=PED.find(x=>x.id===d.dataset.id),sel=d.querySelector('[data-a]');if(sel&&p.artistId)sel.value=p.artistId})}
+$('pedList').addEventListener('click',async e=>{if(lock())return;const ap=e.target.closest('[data-ap]'),rc=e.target.closest('[data-rc]');if(!ap&&!rc)return;
+const d=e.target.closest('.ped'),p=PED.find(x=>x.id===d.dataset.id);if(!p)return;
+if(rc){rc.disabled=true;try{await db.doc('pedidos/'+p.id).set({...p,status:'recusado',decidedAt:new Date().toISOString()});msg('pedMsg','Pedido recusado.','ok')}catch{msg('pedMsg','Não foi possível recusar.','err')}return}
+const title=d.querySelector('[data-t]').value.trim();if(!title)return msg('pedMsg','Informe o título antes de aprovar.','err');
+if((CAT||[]).some(c=>c.id===p.id)){await db.doc('pedidos/'+p.id).set({...p,status:'aprovado',decidedAt:new Date().toISOString()});return msg('pedMsg','Essa música já estava cadastrada.','ok')}
+ap.disabled=true;const doc={id:p.id,plat:p.plat,ext:p.ext,url:p.plat==='youtube'?'https://www.youtube.com/watch?v='+p.ext:'https://open.spotify.com/track/'+p.ext,title,artistId:d.querySelector('[data-a]').value,kind:'music',active:true,addedAt:new Date().toISOString()};
+try{await db.doc('catalog/'+p.id).set(doc);await db.doc('pedidos/'+p.id).set({...p,title,status:'aprovado',decidedAt:doc.addedAt});msg('pedMsg','Aprovado! A música entra na próxima coleta.','ok')}catch{msg('pedMsg','Não foi possível aprovar. Tente de novo.','err');ap.disabled=false}});
 let pendingDel=null;
 $('catList').addEventListener('click',async e=>{if(lock())return;const t=e.target.closest('[data-tog]'),d=e.target.closest('[data-del]');
 if(t){const c=CAT.find(x=>x.id===t.dataset.tog);if(!c)return;t.disabled=true;try{await db.doc('catalog/'+c.id).set({...c,active:c.active===false});msg('catMsg',c.active===false?'Coleta retomada.':'Coleta pausada.','ok')}catch{msg('catMsg','Não foi possível alterar.','err')}}
@@ -498,6 +516,7 @@ pendingDel=null;d.disabled=true;try{await db.doc('catalog/'+id).delete();msg('ca
 async function initDb(){return;const to=setTimeout(()=>{if(dbState==='loading'){dbState='fail';setRole()}},10000);
 try{const cl=window.claude;if(!cl||!cl.use)throw 0;const u=await cl.use('user');own=(await u?.isOwner())??false;db=await cl.use('db');if(!db)throw 0;
 db.doc('config/settings').onSnapshot(sn=>{clearTimeout(to);dbState='ok';CFG=sn.exists?sn.data():null;setRole();renderRules()},()=>{});
+db.collection('pedidos').onSnapshot(q=>{PED=q.docs.map(d=>({...d.data()}));renderPed()},()=>{PED=[];renderPed()});
 db.collection('catalog').onSnapshot(q=>{clearTimeout(to);dbState='ok';CAT=q.docs.map(d=>({...d.data()}));setRole();renderCat()},()=>{});
 db.doc('sources/status').onSnapshot(sn=>{SRC=sn.exists?sn.data():null;renderSrc()},()=>{})}catch{db=null}
 if(!db){clearTimeout(to);dbState='fail'}setRole();renderRules();renderCat()}
@@ -627,6 +646,42 @@ try{
  msg(aoVivo?'Números do YouTube atualizados agora':'Mostrando a coleta mais recente');
 }catch(e){msg('Não foi possível atualizar agora');last=0}
 b.disabled=false;b.classList.remove('busy')};
+})();
+</script>
+<style>
+.hp-ped{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 18px}
+.hp-ped .ic{width:48px;height:48px;border-radius:14px;background:#3a1c14;display:grid;place-items:center;font-size:24px;flex:none}
+.hp-ped b{display:block;font-size:16px}.hp-ped small{color:var(--mut);font-size:14px;line-height:1.4}
+.hp-ped button{margin-left:auto;flex:none}
+.hp-pf textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:12px;font:500 16px/1.4 Manrope,system-ui,sans-serif;resize:vertical;box-sizing:border-box}
+.hp-pf p{color:var(--mut);margin:0 0 12px;line-height:1.5}
+.hp-pf .row{display:flex;gap:10px;margin-top:14px}
+.hp-pf .er{color:var(--down);font-weight:700;margin-top:10px;min-height:1em}
+</style>
+<script>
+(()=>{
+const FORM='https://docs.google.com/forms/d/e/1FAIpQLSfY6MF2rtNNxjUvIHmhG5QUxXg7T5t4aJAjbLgfvOXKHAOzwQ/formResponse';
+const ENTRY='entry.1355520150';
+const v=document.getElementById('v-musicas');if(!v)return;
+const c=document.createElement('div');c.className='hp-ped';
+c.innerHTML='<div class="ic">🎵</div><div><b>Pedir música</b><small>Quer acompanhar outra música? Cole o link do YouTube ou do Spotify.</small></div><button class="btn" type="button">Pedir</button>';
+v.querySelector('.head').after(c);
+const sh=document.createElement('div');sh.className='hp-sheet hp-pf';sh.hidden=true;
+sh.innerHTML='<div class="in" role="dialog" aria-label="Pedir música"><h3>Pedir música</h3><p>Cole o link do clipe no YouTube e/ou da faixa no Spotify. O pedido passa por aprovação antes de entrar na lista.</p><textarea placeholder="https://youtu.be/…\nhttps://open.spotify.com/track/…"></textarea><div class="er" role="status"></div><div class="row"><button class="btn" type="button" data-ok>Enviar pedido</button><button class="btn ghost" type="button" data-x>Cancelar</button></div></div>';
+document.body.appendChild(sh);
+const ta=sh.querySelector('textarea'),er=sh.querySelector('.er'),ok=sh.querySelector('[data-ok]');
+const toast=m=>{const t=document.createElement('div');t.className='hp-toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)};
+c.querySelector('button').onclick=()=>{sh.hidden=false;er.textContent='';setTimeout(()=>ta.focus(),50)};
+sh.querySelector('[data-x]').onclick=()=>sh.hidden=true;sh.onclick=e=>{if(e.target===sh)sh.hidden=true};
+const valid=t=>/(youtube\.com\/(watch\?[^\s]*v=|shorts\/|live\/)[\w-]{11}|youtu\.be\/[\w-]{11}|open\.spotify\.com\/(intl-[a-z-]+\/)?track\/[A-Za-z0-9]{22})/.test(t);
+ok.onclick=async()=>{const t=ta.value.trim().slice(0,1000);
+ if(!valid(t)){er.textContent='Cole um link de vídeo do YouTube ou de faixa do Spotify.';return}
+ if(Date.now()-(+localStorage.getItem('hp-ped-t')||0)<60000){er.textContent='Aguarde um minuto para enviar outro pedido.';return}
+ ok.disabled=true;er.textContent='Enviando…';
+ try{const f=new FormData();f.append(ENTRY,t);await fetch(FORM,{method:'POST',mode:'no-cors',body:f});
+  localStorage.setItem('hp-ped-t',Date.now());ta.value='';sh.hidden=true;toast('Pedido enviado! Ele passa por aprovação antes de entrar na lista.')}
+ catch(e){er.textContent='Não foi possível enviar agora. Tente de novo.'}
+ ok.disabled=false};
 })();
 </script>
 </body>
