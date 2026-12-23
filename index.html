@@ -515,14 +515,14 @@ $('alQ').addEventListener('input',()=>{alF.n=40;renderAlerts()});$('alPlat').add
 $('alMore').addEventListener('click',()=>{alF.n+=40;renderAlerts()});
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 
-fetch('data.json').then(r=>r.json()).then(d=>{S=d;S.byId={};d.tracks.forEach(t=>S.byId[t.id]=t);S.yt=d.tracks.filter(t=>t.plat==='youtube');S.sp=d.tracks.filter(t=>t.plat==='spotify');
+window.__hpLoad=d=>{S=d;S.byId={};d.tracks.forEach(t=>S.byId[t.id]=t);S.yt=d.tracks.filter(t=>t.plat==='youtube');S.sp=d.tracks.filter(t=>t.plat==='spotify');
 S.events.sort((a,b)=>b.at.localeCompare(a.at));
 S.charts=[];S.sp.forEach(t=>t.charts.filter(c=>c.current&&c.pos).forEach(c=>S.charts.push({...c,name:c.name+(c.name.startsWith('New')||c.name.includes(' · ')||c.name.includes('Global')?'':' · BR'),plat:'spotify',t})));
 S.yt.forEach(t=>S.charts.push({name:'Populares do YouTube · Música · BR',pos:t.ytRank,plat:'youtube',t,old:null,peak:null}));
 hero=[...S.yt].sort((a,b)=>stats(b).d24-stats(a).d24)[0];
 $('live').innerHTML=`<i></i>Dados de ${fdt(d.lastRun.at)}`;$('snap').textContent=`Última coleta: ${fdt(d.lastRun.at)} (horário de Brasília). YouTube Data API${d.collector?'; Spotify ainda com dados de 29/11 até a Soundcharts ser conectada':' e Soundcharts'}.`;
 document.querySelectorAll('#nb').forEach(n=>n.textContent=S.events.filter(e=>D(e.at)>D(d.lastRun.at)-864e5).length);
-renderHome();renderTracks();renderCharts();renderPautas();renderAlerts();renderSettings();go(location.hash.slice(1));initDb()}).catch(()=>{$('hero').innerHTML='<div class="info"><h1>Não foi possível carregar os dados.</h1></div>'});
+renderHome();renderTracks();renderCharts();renderPautas();renderAlerts();renderSettings();go(location.hash.slice(1));initDb()};fetch('data.json').then(r=>r.json()).then(window.__hpLoad).catch(()=>{$('hero').innerHTML='<div class="info"><h1>Não foi possível carregar os dados.</h1></div>'});
 }
 </script>
 <style>
@@ -591,6 +591,42 @@ negado:['Notificações bloqueadas','Para receber os avisos, libere as notifica�
 sem:['Notificações indisponíveis','Este navegador não aceita notificações. Tente pelo Chrome (Android) ou pelo app instalado no iPhone.','']}[st];
 d.classList.toggle('on',!T[2]);d.querySelector('b').textContent=T[0];d.querySelector('p').textContent=T[1];d.querySelector('button').textContent=T[2];}
 pushCard();
+})();
+</script>
+<style>
+.hp-ref{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:800 14px/1 Manrope,system-ui,sans-serif;cursor:pointer;flex:none}
+.hp-ref svg{width:16px;height:16px}
+.hp-ref.busy svg{animation:hpSpin .8s linear infinite}
+.hp-ref:disabled{opacity:.7}
+@keyframes hpSpin{to{transform:rotate(360deg)}}
+@media (min-width:900px){.hp-ref{margin-left:12px}}
+</style>
+<script>
+(()=>{
+/* Botão "Atualizar": busca a coleta mais recente e, com a chave pública do YouTube, os números ao vivo. */
+const YT_KEY='';            /* chave pública do YouTube (restrita ao site); vazia = só a última coleta */
+const PAUSA=30000;          /* intervalo mínimo entre atualizações no mesmo aparelho */
+const top=document.querySelector('header.top .wrap');if(!top)return;
+const b=document.createElement('button');b.className='hp-ref';b.type='button';
+b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg><span>Atualizar</span>';
+const live=document.getElementById('live');live?top.insertBefore(b,live):top.appendChild(b);
+const msg=m=>{const t=document.createElement('div');t.className='hp-toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)};
+let last=0;
+b.onclick=async()=>{const now=Date.now();if(now-last<PAUSA){msg('Números atualizados há instantes');return}
+last=now;b.disabled=true;b.classList.add('busy');
+try{
+ const d=await (await fetch('data.json?t='+now,{cache:'no-store'})).json();
+ let aoVivo=false;
+ if(YT_KEY){const yt=d.tracks.filter(t=>t.plat==='youtube');const ids=yt.map(t=>t.id.replace(/^yt-/,''));
+  const r=await fetch('https://www.googleapis.com/youtube/v3/videos?part=statistics&id='+ids.join(',')+'&key='+YT_KEY);
+  if(r.ok){const j=await r.json();const v={};(j.items||[]).forEach(i=>v[i.id]=+i.statistics.viewCount);
+   const stamp=new Date().toISOString().slice(0,16);
+   yt.forEach(t=>{const n=v[t.id.replace(/^yt-/,'')];if(!n||n<t.views)return;t.prev=t.views;t.views=n;const h=t.hist;if(h[h.length-1][0]===stamp)h[h.length-1][1]=n;else h.push([stamp,n])});
+   aoVivo=Object.keys(v).length>0}}
+ window.__hpLoad(d);
+ msg(aoVivo?'Números do YouTube atualizados agora':'Mostrando a coleta mais recente');
+}catch(e){msg('Não foi possível atualizar agora');last=0}
+b.disabled=false;b.classList.remove('busy')};
 })();
 </script>
 </body>
