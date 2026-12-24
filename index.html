@@ -14,6 +14,7 @@
 <link rel="icon" type="image/png" href="img/icone-192.png">
 <meta name="robots" content="noindex">
 
+<meta name="claude:search" content="Hits Pulse, radar musical: painel que acompanha músicas no YouTube e no Spotify, com visualizações, streams, posições em charts, pautas e alertas. Tem ajustes para cadastrar músicas e definir marcos.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -336,7 +337,10 @@ const TZ={timeZone:'America/Sao_Paulo'};
 const fdt=s=>D(s).toLocaleString('pt-BR',{...TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const ftm=s=>D(s).toLocaleTimeString('pt-BR',{...TZ,hour:'2-digit',minute:'2-digit'});
 const fday=s=>D(s).toLocaleDateString('pt-BR',{...TZ,weekday:'long',day:'numeric',month:'long'});
-const CAPAS={'Mega Hair':'mega-hair','Resenha dos Amigos 4.0':'resenha-4','Resenha dos Amigos, Verão AgroPlay':'verao-agroplay'}; /* capas provisórias: trocar pelas oficiais */
+const CAPAS={'Mega Hair':'mega-hair','Resenha dos Amigos 4.0':'resenha-4','Resenha dos Amigos, Verão AgroPlay':'verao-agroplay','Só Falta Prestar':'so-falta-prestar'}; /* capas provisórias: trocar pelas oficiais */
+/* artistas cadastrados depois da criação do data.json: a coleta não cria artista, então a página completa */
+const ARTISTAS=[{id:'jennifer-stephany',name:'Jennifer e Stephany',channelUrl:'https://www.youtube.com/channel/UC60WLJxV8AlKMjrJdFboIIQ'}];
+const comArtistas=d=>{ARTISTAS.forEach(a=>{if(!d.artists.some(x=>x.id===a.id))d.artists.push(a)});d.tracks.forEach(t=>{if(!t.artist)t.artist=(d.artists.find(a=>a.id===t.artistId)||{}).name||''});return d};
 const cov=t=>{const c=t&&(t.cover||CAPAS[t.title]);return c?`img/cover-${c}.jpg`:'img/hits-pulse-logo.png'};
 const PL={youtube:'YouTube',spotify:'Spotify',instagram:'Instagram',tiktok:'TikTok'};
 const TY={views:'Visualizações',milestone:'Marco',ranking_change:'Ranking',ranking_baseline:'Entrada em chart',ranking_entry:'Entrada na lista',ranking_exit:'Saída da lista',acceleration:'Aceleração',source_metric:'Métrica da fonte',baseline:'Primeira leitura',source_baseline:'Primeira leitura'};
@@ -534,7 +538,7 @@ $('alQ').addEventListener('input',()=>{alF.n=40;renderAlerts()});$('alPlat').add
 $('alMore').addEventListener('click',()=>{alF.n+=40;renderAlerts()});
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 
-window.__hpLoad=d=>{S=d;S.byId={};d.tracks.forEach(t=>S.byId[t.id]=t);S.yt=d.tracks.filter(t=>t.plat==='youtube');S.sp=d.tracks.filter(t=>t.plat==='spotify');
+window.__hpLoad=d=>{S=comArtistas(d);S.byId={};d.tracks.forEach(t=>S.byId[t.id]=t);S.yt=d.tracks.filter(t=>t.plat==='youtube');S.sp=d.tracks.filter(t=>t.plat==='spotify');
 S.events.sort((a,b)=>b.at.localeCompare(a.at));
 S.charts=[];S.sp.forEach(t=>t.charts.filter(c=>c.current&&c.pos).forEach(c=>S.charts.push({...c,name:c.name+(c.name.startsWith('New')||c.name.includes(' · ')||c.name.includes('Global')?'':' · BR'),plat:'spotify',t})));
 S.yt.forEach(t=>S.charts.push({name:'Populares do YouTube · Música · BR',pos:t.ytRank,plat:'youtube',t,old:null,peak:null}));
